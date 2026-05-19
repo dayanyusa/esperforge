@@ -2,6 +2,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PathfindingService = game:GetService("PathfindingService")
 
 -- Load our UnitStats
 local UnitStats = require(ReplicatedStorage:WaitForChild("UnitStats"))
@@ -9,34 +10,28 @@ local UnitStats = require(ReplicatedStorage:WaitForChild("UnitStats"))
 -- Load UIManager
 local UIManager = require(script.Parent:WaitForChild("UIManager"))
 
+-- Load TurnManager
+local TurnManager = require(script.Parent:WaitForChild("TurnManager"))
+
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local startPlate = workspace:WaitForChild("StartPlate")
+local mapRedrock = workspace:WaitForChild("MapRedrock")
+local basePart = mapRedrock:WaitForChild("Base")
+local spawnA = mapRedrock:WaitForChild("Spawn"):WaitForChild("SpawnA")
 
 -- Game States
 local inSession = false
 local isMoveMode = false
 local hasMovedThisTurn = false
+local pendingWaypoints = nil -- Stores the path before confirmation
 
 local PlayerModule = require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule"))
 local controls = PlayerModule:GetControls()
 
--- Visual Range Indicator Setup
-local rangeIndicator = Instance.new("Part")
-rangeIndicator.Name = "MoveRangeIndicator"
-rangeIndicator.Shape = Enum.PartType.Cylinder
-rangeIndicator.Size = Vector3.new(0.2, UnitStats.Player.Movement * 2, UnitStats.Player.Movement * 2)
-rangeIndicator.Anchored = true
-rangeIndicator.CanCollide = false
-rangeIndicator.CanQuery = false
-rangeIndicator.CastShadow = false
-rangeIndicator.Material = Enum.Material.ForceField
-rangeIndicator.Color = Color3.fromRGB(0, 170, 255)
-
--- Helper Function to avoid duplicated distance math
-local function getDistanceXZ(pos1, pos2)
-    return (Vector3.new(pos1.X, 0, pos1.Z) - Vector3.new(pos2.X, 0, pos2.Z)).Magnitude
-end
+local previewFolder = Instance.new("Folder")
+previewFolder.Name = "PathPreview"
+previewFolder.Parent = workspace
 
 -- Initialize UI
 UIManager.Init()
@@ -63,39 +58,89 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- Hook up UI Events
-UIManager.OnStartClicked = function()
+UIManager.StartEvent.Event:Connect(function()
     if not inSession then
         inSession = true
+        TurnManager.StartSession()
         UIManager.StartSession()
+        UIManager.PopulateActions()
         -- Disable default WASD and Jump movement only when the session starts
         controls:Disable()
-    end
-end
-
-UIManager.OnMoveClicked = function()
-    if inSession and not hasMovedThisTurn then
-        isMoveMode = true
         
-        -- Position and show the visual movement range indicator
         local character = player.Character
-        local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-        local humanoid = character and character:FindFirstChild("Humanoid")
-        if rootPart and humanoid then
-            local verticalOffset = humanoid.HipHeight + (rootPart.Size.Y / 2)
-            rangeIndicator.CFrame = CFrame.new(rootPart.Position - Vector3.new(0, verticalOffset - 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90))
-            rangeIndicator.Parent = workspace
+        if character then
+            local spawns = spawnA:GetChildren()
+            if #spawns > 0 then
+                local randomSpawn = spawns[math.random(1, #spawns)]
+                character:MoveTo(randomSpawn.Position)
+            else
+                character:MoveTo(basePart.Position)
+            end
         end
     end
-end
+end)
 
-UIManager.OnNextTurnClicked = function()
+UIManager.MoveEvent.Event:Connect(function()
     if inSession then
+        if hasMovedThisTurn then
+            UIManager.ShowWarning("You have already moved this turn!")
+            return
+        end
+        
+        isMoveMode = true
+        UIManager.SetMoveGUIVisible(true)
+    end
+end)
+
+UIManager.CancelEvent.Event:Connect(function()
+    if inSession and isMoveMode then
+        isMoveMode = false
+        pendingWaypoints = nil
+        previewFolder:ClearAllChildren()
+        UIManager.SetMoveGUIVisible(false)
+    end
+end)
+
+UIManager.ConfirmEvent.Event:Connect(function()
+    if inSession and isMoveMode then
+        if pendingWaypoints then
+            isMoveMode = false
+            hasMovedThisTurn = true
+            UIManager.SetMoveGUIVisible(false)
+            UIManager.SetMoveButtonEnabled(false)
+            
+            previewFolder:ClearAllChildren()
+            
+            local character = player.Character
+            local humanoid = character and character:FindFirstChild("Humanoid")
+            
+            -- Tell the humanoid to trace the path
+            if humanoid then
+                task.spawn(function()
+                    for i, waypoint in ipairs(pendingWaypoints) do
+                        if i > 1 then -- Skip the starting position
+                            humanoid:MoveTo(waypoint.Position)
+                            humanoid.MoveToFinished:Wait()
+                        end
+                    end
+                end)
+            end
+        else
+            UIManager.ShowWarning("Please select a valid destination first!")
+        end
+    end
+end)
+
+UIManager.NextTurnEvent.Event:Connect(function()
+    if inSession then
+        TurnManager.AdvanceTurn()
         hasMovedThisTurn = false
         isMoveMode = false
-        rangeIndicator.Parent = nil
-        UIManager.SetMoveButtonLocked(false) -- Unlocks the button for the new turn
+        pendingWaypoints = nil
+        previewFolder:ClearAllChildren()
+        UIManager.SetMoveButtonEnabled(true)
     end
-end
+end)
 
 -- 3. Point and Click Movement Logic
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -112,7 +157,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
                 local ray = camera:ViewportPointToRay(mousePos.X, mousePos.Y)
                 
                 local raycastParams = RaycastParams.new()
-                raycastParams.FilterDescendantsInstances = {character}
+                raycastParams.FilterDescendantsInstances = {character, previewFolder}
                 raycastParams.FilterType = Enum.RaycastFilterType.Exclude
                 
                 local result = workspace:Raycast(ray.Origin, ray.Direction * 1000, raycastParams)
@@ -120,18 +165,57 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
                 if result then
                     local targetPosition = result.Position
                     
-                    local moveDistance = getDistanceXZ(rootPart.Position, targetPosition)
+                    -- Check if click is inside the Base area
+                    local relativeClickPos = basePart.CFrame:PointToObjectSpace(targetPosition)
+                    local halfArenaSize = basePart.Size / 2
+                    local isInsideBase = math.abs(relativeClickPos.X) <= halfArenaSize.X and math.abs(relativeClickPos.Z) <= halfArenaSize.Z
                     
-                    if moveDistance <= UnitStats.Player.Movement then
-                        -- Valid move! Lock movement functionality for this turn
-                        isMoveMode = false
-                        hasMovedThisTurn = true
-                        UIManager.SetMoveButtonLocked(true)
-                        rangeIndicator.Parent = nil
+                    if not isInsideBase then
+                        UIManager.ShowWarning("Cannot move outside border")
+                        return
+                    end
+                    
+                    -- Calculate path around obstacles
+                    local path = PathfindingService:CreatePath({
+                        AgentRadius = 2,
+                        AgentHeight = 5,
+                        AgentCanJump = false -- Prevents jumping over walls
+                    })
+                    
+                    path:ComputeAsync(rootPart.Position, targetPosition)
+                    
+                    if path.Status == Enum.PathStatus.Success then
+                        local waypoints = path:GetWaypoints()
+                        local totalDistance = 0
                         
-                        humanoid:MoveTo(targetPosition)
+                        -- Calculate total distance by adding up all the waypoint segments
+                        for i = 1, #waypoints - 1 do
+                            totalDistance += (waypoints[i].Position - waypoints[i+1].Position).Magnitude
+                        end
+                        
+                        local maxMovementRange = UnitStats.Player.Speed * 3
+                        if totalDistance <= maxMovementRange then
+                            -- Valid move! Save the waypoints for confirmation and draw preview
+                            pendingWaypoints = waypoints
+                            previewFolder:ClearAllChildren()
+                            
+                            for _, wp in ipairs(waypoints) do
+                                local dot = Instance.new("Part")
+                                dot.Size = Vector3.new(0.6, 0.6, 0.6)
+                                dot.Shape = Enum.PartType.Ball
+                                dot.Position = wp.Position + Vector3.new(0, 0.2, 0)
+                                dot.Anchored = true
+                                dot.CanCollide = false
+                                dot.CanQuery = false
+                                dot.Material = Enum.Material.Neon
+                                dot.Color = Color3.fromRGB(0, 170, 255)
+                                dot.Parent = previewFolder
+                            end
+                        else
+                            UIManager.ShowWarning("Target too far")
+                        end
                     else
-                        warn("Target is too far! Max movement is " .. UnitStats.Player.Movement)
+                        UIManager.ShowWarning("No valid path to target")
                     end
                 end
             end
