@@ -52,34 +52,32 @@ UIManager.NextTurnEvent.Event:Connect(function()
 end)
 
 UIManager.ActionSelectedEvent.Event:Connect(function(actionName)
-    enterActionMode(actionName)
-end)
-
-UIManager.OffenseEvent.Event:Connect(function()
     if inSession then
         if hasActedThisTurn then
             UIManager.ShowWarning("You have already acted this turn!")
+            UIManager.SetActionModeActive(false) -- Reset UI immediately
             return
         end
-        UIManager.SetOffenseGUIVisible(true)
+        UIManager.SetActionModeActive(true)
+        enterActionMode(actionName)
     end
 end)
 
-UIManager.OtherEvent.Event:Connect(function()
+UIManager.AttackEvent.Event:Connect(function()
     if inSession then
         if hasActedThisTurn then
             UIManager.ShowWarning("You have already acted this turn!")
             return
         end
-        UIManager.SetOtherGUIVisible(true)
+        UIManager.SetActionModeActive(true)
+        enterActionMode("Basic Attack")
     end
 end)
 
 UIManager.ActionCancelEvent.Event:Connect(function()
     if inSession then
         cancelActionMode()
-        UIManager.SetOffenseGUIVisible(false)
-        UIManager.SetOtherGUIVisible(false)
+        UIManager.SetActionModeActive(false)
     end
 end)
 
@@ -90,8 +88,7 @@ UIManager.ActionConfirmEvent.Event:Connect(function()
             -- TODO: Calculate cost, apply damage/effects
             hasActedThisTurn = true
             cancelActionMode()
-            UIManager.SetOffenseGUIVisible(false)
-            UIManager.SetOtherGUIVisible(false)
+            UIManager.SetActionModeActive(false)
         else
             UIManager.ShowWarning("Please select a target first!")
         end
@@ -123,11 +120,16 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
                     local targetModel = result.Instance:FindFirstAncestorOfClass("Model")
                     local targetHumanoid = targetModel and targetModel:FindFirstChild("Humanoid")
                     
-                    if targetHumanoid and targetHumanoid.Health > 0 then
-                        -- We clicked on a valid living target!
-                        -- TODO: Calculate distance to ensure they are within currentAction.Range
-                        pendingTarget = targetModel
-                        print("[ActionManager] Target selected:", targetModel.Name)
+                    if targetModel then
+                        local isLivingHumanoid = targetHumanoid and targetHumanoid.Health > 0
+                        local isTargetPractice = targetModel.Name == "TargetPractice"
+                        
+                        if isLivingHumanoid or isTargetPractice then
+                            -- We clicked on a valid living target or practice dummy!
+                            -- TODO: Calculate distance to ensure they are within currentAction.Range
+                            pendingTarget = targetModel
+                            print("[ActionManager] Target selected:", targetModel.Name)
+                        end
                     end
                 end
             end

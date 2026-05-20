@@ -64,6 +64,7 @@ UIManager.StartEvent.Event:Connect(function()
         TurnManager.StartSession()
         UIManager.StartSession()
         UIManager.PopulateActions()
+        UIManager.UpdatePlayerStatsUI()
         -- Disable default WASD and Jump movement only when the session starts
         controls:Disable()
         
@@ -88,7 +89,7 @@ UIManager.MoveEvent.Event:Connect(function()
         end
         
         isMoveMode = true
-        UIManager.SetMoveGUIVisible(true)
+        UIManager.SetMoveModeActive(true)
     end
 end)
 
@@ -97,7 +98,7 @@ UIManager.CancelEvent.Event:Connect(function()
         isMoveMode = false
         pendingWaypoints = nil
         previewFolder:ClearAllChildren()
-        UIManager.SetMoveGUIVisible(false)
+        UIManager.SetMoveModeActive(false)
     end
 end)
 
@@ -106,7 +107,7 @@ UIManager.ConfirmEvent.Event:Connect(function()
         if pendingWaypoints then
             isMoveMode = false
             hasMovedThisTurn = true
-            UIManager.SetMoveGUIVisible(false)
+            UIManager.SetMoveModeActive(false)
             UIManager.SetMoveButtonEnabled(false)
             
             previewFolder:ClearAllChildren()
@@ -139,6 +140,7 @@ UIManager.NextTurnEvent.Event:Connect(function()
         pendingWaypoints = nil
         previewFolder:ClearAllChildren()
         UIManager.SetMoveButtonEnabled(true)
+        UIManager.UpdatePlayerStatsUI()
     end
 end)
 
@@ -193,7 +195,8 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
                             totalDistance += (waypoints[i].Position - waypoints[i+1].Position).Magnitude
                         end
                         
-                        local maxMovementRange = UnitStats.Player.Speed * 3
+                        local pStats = TurnManager.GetPlayerStats()
+                        local maxMovementRange = pStats.Speed * 3
                         if totalDistance <= maxMovementRange then
                             -- Valid move! Save the waypoints for confirmation and draw preview
                             pendingWaypoints = waypoints

@@ -1,16 +1,16 @@
 local UnitStats = {
     Player = {
-        HP = 100,
-        MP = 50,
-        PhysicalPower = 15,
-        MagicPower = 20,
-        Defense = 5,
-        MagicDefense = 5,
-        Speed = 8,
-        Endurance = 3,   -- Action cost regeneration per turn
-        Luck = 10,       -- Specific mechanics TBD
+        StarterClass = "Guard",
+        ClassLevels = {
+            ["Guard"] = 1,
+            ["Justiciar"] = 1,
+            ["Knight"] = 1
+        },
+        
         EquippedWeapon = "Iron Sword",
-        EquippedActions = {"Basic Attack", "Fireball", "Heal"}
+        
+        EquippedActions = {"Quick Bash", "Double Slash", "Guard Pose", "Inspiration", "Maim", "Charging Strike"},
+        ActionLevels = { ["Quick Bash"] = 5, ["Double Slash"] = 12, ["Guard Pose"] = 2 } -- Standard Upgrades
     }
 }
 
