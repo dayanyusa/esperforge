@@ -55,6 +55,11 @@ function TurnManager.StartSession()
         MagicDefense = calculatedStats.MagicDefense,
         Speed = calculatedStats.Speed,
         Luck = calculatedStats.Luck,
+        
+        UsedOffensive = false,
+        UsedMovement = false,
+        UsedOther = false,
+        ActiveEffects = {},
         EquippedWeapon = UnitStats.Player.EquippedWeapon,
         EquippedActions = table.clone(UnitStats.Player.EquippedActions),
         ActionLevels = table.clone(UnitStats.Player.ActionLevels)
@@ -95,6 +100,22 @@ function TurnManager.AdvanceTurn()
         if pStats.CurrentCost < pStats.CostRegenLimit then
             pStats.CurrentCost += pStats.Endurance
         end
+        pStats.UsedOffensive = false
+        pStats.UsedMovement = false
+        pStats.UsedOther = false
+
+        -- Process active effects, decrementing duration
+        local remainingEffects = {}
+        for _, effect in ipairs(pStats.ActiveEffects) do
+            if effect.Duration > 0 then
+                effect.Duration -= 1
+                if effect.Duration > 0 then
+                    table.insert(remainingEffects, effect)
+                end
+            end
+        end
+        pStats.ActiveEffects = remainingEffects
+
         print("[TurnManager] Next Turn! Player Cost regenerated to:", pStats.CurrentCost)
     end
 end

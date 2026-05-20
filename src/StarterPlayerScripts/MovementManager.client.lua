@@ -23,7 +23,6 @@ local spawnA = mapRedrock:WaitForChild("Spawn"):WaitForChild("SpawnA")
 -- Game States
 local inSession = false
 local isMoveMode = false
-local hasMovedThisTurn = false
 local pendingWaypoints = nil -- Stores the path before confirmation
 
 local PlayerModule = require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule"))
@@ -83,7 +82,8 @@ end)
 
 UIManager.MoveEvent.Event:Connect(function()
     if inSession then
-        if hasMovedThisTurn then
+        local pStats = TurnManager.GetPlayerStats()
+        if pStats and pStats.UsedMovement then
             UIManager.ShowWarning("You have already moved this turn!")
             return
         end
@@ -106,7 +106,8 @@ UIManager.ConfirmEvent.Event:Connect(function()
     if inSession and isMoveMode then
         if pendingWaypoints then
             isMoveMode = false
-            hasMovedThisTurn = true
+            local pStats = TurnManager.GetPlayerStats()
+            if pStats then pStats.UsedMovement = true end
             UIManager.SetMoveModeActive(false)
             UIManager.SetMoveButtonEnabled(false)
             
@@ -135,7 +136,6 @@ end)
 UIManager.NextTurnEvent.Event:Connect(function()
     if inSession then
         TurnManager.AdvanceTurn()
-        hasMovedThisTurn = false
         isMoveMode = false
         pendingWaypoints = nil
         previewFolder:ClearAllChildren()
@@ -149,7 +149,8 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if gameProcessed then return end
     
     if input.UserInputType == Enum.UserInputType.MouseButton1 then
-        if inSession and isMoveMode and not hasMovedThisTurn then
+        local pStats = TurnManager.GetPlayerStats()
+        if inSession and isMoveMode and pStats and not pStats.UsedMovement then
             local character = player.Character
             local rootPart = character and character:FindFirstChild("HumanoidRootPart")
             local humanoid = character and character:FindFirstChild("Humanoid")

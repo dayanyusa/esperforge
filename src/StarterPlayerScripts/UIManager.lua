@@ -233,7 +233,7 @@ function UIManager.PopulateActions()
                     else
                         cardTemplate.CostLabel.Text = "Cost: " .. tostring(scaledCost)
                     end
-                    cardTemplate.EffectLabel.Text = string.gsub(actionData.Effect, "{(%w+)}", function(key)
+                    cardTemplate.EffectLabel.Text = string.gsub(actionData.Description or "", "{(%w+)}", function(key)
                         local rawValue = actionData[key] or "{" .. key .. "}"
                         if pStats.ActionLevels then
                             local statValue = actionData.ScalingStat and pStats[actionData.ScalingStat] or nil
@@ -254,7 +254,7 @@ function UIManager.PopulateActions()
                     else
                         card.CostLabel.Text = "Cost: " .. tostring(scaledCost)
                     end
-                    card.EffectLabel.Text = string.gsub(actionData.Effect, "{(%w+)}", function(key)
+                    card.EffectLabel.Text = string.gsub(actionData.Description or "", "{(%w+)}", function(key)
                         local rawValue = actionData[key] or "{" .. key .. "}"
                         if pStats.ActionLevels then
                             local statValue = actionData.ScalingStat and pStats[actionData.ScalingStat] or nil
