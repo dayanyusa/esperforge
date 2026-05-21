@@ -12,6 +12,7 @@ local UIManager = require(script.Parent:WaitForChild("UIManager"))
 
 -- Load TurnManager
 local TurnManager = require(script.Parent:WaitForChild("TurnManager"))
+local ReactionManager = require(script.Parent:WaitForChild("ReactionManager"))
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -121,6 +122,16 @@ UIManager.ConfirmEvent.Event:Connect(function()
                 task.spawn(function()
                     for i, waypoint in ipairs(pendingWaypoints) do
                         if i > 1 then -- Skip the starting position
+                            
+                            -- Ask ReactionManager if this step triggers anything!
+                            local interrupted = ReactionManager.CheckTrigger("OnPass", {
+                                MovingUnit = character,
+                                Position = waypoint.Position
+                            })
+                            
+                            -- If interrupted, halt movement so the reaction can execute
+                            if interrupted then break end
+                            
                             humanoid:MoveTo(waypoint.Position)
                             humanoid.MoveToFinished:Wait()
                         end

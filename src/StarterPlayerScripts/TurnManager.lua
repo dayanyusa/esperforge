@@ -1,9 +1,13 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UnitStats = require(ReplicatedStorage:WaitForChild("UnitStats"))
 local ClassData = require(ReplicatedStorage:WaitForChild("Data"):WaitForChild("ClassData"))
+local EnemyData = require(ReplicatedStorage:WaitForChild("Data"):WaitForChild("EnemyData"))
 
 local TurnManager = {
-    ActiveUnits = {}
+    ActiveUnits = {
+        Player = nil,
+        Enemies = {}
+    }
 }
 
 function TurnManager.StartSession()
@@ -91,12 +95,64 @@ function TurnManager.StartSession()
     TurnManager.ActiveUnits.Player.EquipmentProficiencies = equipProf
     TurnManager.ActiveUnits.Player.ActionProficiencies = actionProf
     
+    -- 3. Register Enemies currently on the Map
+    TurnManager.ActiveUnits.Enemies = {}
+    local mapRedrock = workspace:FindFirstChild("MapRedrock")
+    if mapRedrock then
+        local mapAsset = mapRedrock:FindFirstChild("MapAsset")
+        if mapAsset then
+            for _, child in ipairs(mapAsset:GetChildren()) do
+                if EnemyData[child.Name] then
+                    local eData = EnemyData[child.Name]
+                    TurnManager.ActiveUnits.Enemies[child] = {
+                        Model = child,
+                        Name = eData.Name,
+                        HP = eData.Stats.HP,
+                        MaxHP = eData.Stats.MaxHP,
+                        MP = eData.Stats.MP,
+                        MaxMP = eData.Stats.MaxMP,
+                        PhysicalPower = eData.Stats.PhysicalPower,
+                        MagicPower = eData.Stats.MagicPower,
+                        Defense = eData.Stats.Defense,
+                        MagicDefense = eData.Stats.MagicDefense,
+                        Speed = eData.Stats.Speed,
+                        Luck = eData.Stats.Luck,
+                        ActiveEffects = {},
+                        EquippedActions = table.clone(eData.EquippedActions or {})
+                    }
+                    print("[TurnManager] Registered Enemy:", child.Name)
+                end
+            end
+        end
+    end
+    
     print("[TurnManager] Session Started! Player Cost:", TurnManager.ActiveUnits.Player.CurrentCost)
 end
 
 function TurnManager.AdvanceTurn()
     local pStats = TurnManager.ActiveUnits.Player
     if pStats then
+        -- 1. Check for Hard CC (Stun) first
+        local isStunned = false
+        local unfilteredEffects = {}
+        for _, effect in ipairs(pStats.ActiveEffects) do
+            if effect.Status == "Stun" then
+                isStunned = true
+            else
+                table.insert(unfilteredEffects, effect)
+            end
+        end
+        
+        pStats.ActiveEffects = unfilteredEffects
+        
+        if isStunned then
+            print("[TurnManager] Player is Stunned! Turn skipped.")
+            pStats.UsedOffensive = true
+            pStats.UsedMovement = true
+            pStats.UsedOther = true
+            return -- Abort standard regen and turn setup
+        end
+        
         if pStats.CurrentCost < pStats.CostRegenLimit then
             pStats.CurrentCost += pStats.Endurance
         end
@@ -104,11 +160,19 @@ function TurnManager.AdvanceTurn()
         pStats.UsedMovement = false
         pStats.UsedOther = false
 
-        -- Process active effects, decrementing duration
+        -- 2. Process active effects, decrementing duration
         local remainingEffects = {}
         for _, effect in ipairs(pStats.ActiveEffects) do
             if effect.Duration > 0 then
                 effect.Duration -= 1
+                
+                -- Evaluate Special Edge Cases (like Maim) on expiration
+                if effect.Duration == 0 and effect.TickOffCheck then
+                    if effect.TickOffCheck(effect) then
+                        effect.Duration = 1 -- Condition met, refresh duration!
+                    end
+                end
+                
                 if effect.Duration > 0 then
                     table.insert(remainingEffects, effect)
                 end
@@ -116,12 +180,37 @@ function TurnManager.AdvanceTurn()
         end
         pStats.ActiveEffects = remainingEffects
 
+        -- 3. Process enemy active effects
+        for enemyModel, eStats in pairs(TurnManager.ActiveUnits.Enemies) do
+            local remainingEnemyEffects = {}
+            for _, effect in ipairs(eStats.ActiveEffects) do
+                if effect.Duration > 0 then
+                    effect.Duration -= 1
+                    
+                    if effect.Duration == 0 and effect.TickOffCheck then
+                        if effect.TickOffCheck(effect) then
+                            effect.Duration = 1
+                        end
+                    end
+                    
+                    if effect.Duration > 0 then
+                        table.insert(remainingEnemyEffects, effect)
+                    end
+                end
+            end
+            eStats.ActiveEffects = remainingEnemyEffects
+        end
+
         print("[TurnManager] Next Turn! Player Cost regenerated to:", pStats.CurrentCost)
     end
 end
 
 function TurnManager.GetPlayerStats()
     return TurnManager.ActiveUnits.Player
+end
+
+function TurnManager.GetEnemyStats(enemyModel)
+    return TurnManager.ActiveUnits.Enemies[enemyModel]
 end
 
 function TurnManager.CalculateScaling(baseString, level, statValue)

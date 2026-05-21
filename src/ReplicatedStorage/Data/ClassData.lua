@@ -24,11 +24,11 @@ local ClassData = {
             MagicDefense = 15, 
         },
         Passives = {
-            [1] = "Sturdy I: All alied inside 40 studs take 5% less damage",
-            [2] = "Sturdy II: All alied inside 40 studs take 10% less damage.",
-            [3] = "Sturdy III: All alied inside 40 studs take 15% less damage",
-            [4] = "Sturdy IV: All alied inside 40 studs take 25% less damage",
-            [5] = "Sturdy V: All alied inside 40 studs take 40% less damage"
+            [1] = "All alied inside 40 studs take 5% less damage",
+            [2] = "All alied inside 40 studs take 10% less damage.",
+            [3] = "All alied inside 40 studs take 15% less damage",
+            [4] = "All alied inside 40 studs take 25% less damage",
+            [5] = "All alied inside 40 studs take 40% less damage"
         },
         EquipmentProficiency = { "One-Handed Sword", "Shield" },
         ActionCards = {"Quick Bash", "Double Slash", "Guard Pose", "Rush Dash", "Inspiration"} -- Exactly 5 cards
@@ -46,11 +46,11 @@ local ClassData = {
             Defense = 2 
         },
         Passives = {
-            [1] = "Warrior's Spirit: Gain +2 Physical Power in combat.",
-            [2] = "Warrior's Spirit II: Gain +4 Physical Power in combat.",
-            [3] = "Warrior's Spirit III: Gain +6 Physical Power in combat.",
-            [4] = "Warrior's Spirit IV: Gain +8 Physical Power in combat.",
-            [5] = "True Warrior: Gain +10 Physical Power and take 5% less damage."
+            [1] = "On gaining shield, gain 1 [Immune]. On taking hinder, remove 1 [Immune] instead",
+            [2] = "On gaining shield, gain 2 [Immune]. On taking hinder, remove 1 [Immune] instead",
+            [3] = "On gaining shield, gain 4 [Immune]. On taking hinder, remove 1 [Immune] instead",
+            [4] = "On gaining shield, gain 6 [Immune]. On taking hinder, remove 1 [Immune] instead",
+            [5] = "On gaining shield, gain 8 [Immune]. On taking hinder, remove 1 [Immune] instead"
         },
         EquipmentProficiency = { "One-Handed Sword", "Two-Handed Sword" },
         ActionCards = {"Power Strike", "Cleave", "War Cry", "Tackle", "Endure"} -- Exactly 5 cards
@@ -67,9 +67,9 @@ local ClassData = {
             PhysicalPower = 15 
         },
         Passives = {
-            [1] = "Head-On: Deal +10% damage to enemy directly front.",
-            [2] = { RequiredMainClass = "Guard", Effect = "Sturdy EX: All alied inside 40 studs take 40% less damage and deal 10% extra damage" }, -- Synergy unlocks at upgrade 2
-            [3] = "Head-On II: Deal +15% damage to enemy directly front." -- Final upgrade at 3
+            [1] = "Deal +10% damage to enemy directly front.",
+            [2] = { RequiredMainClass = "Guard", Effect = "All alied inside 40 studs take 40% less damage and deal 10% extra damage" }, -- Synergy unlocks at upgrade 2
+            [3] = "Deal +15% damage to enemy directly front." -- Final upgrade at 3
         },
         EquipmentProficiency = { "One-Handed Sword", "Shield" },
         ActionCards = {"Double Slash", "Charging Strike", "Maim"} -- Exactly 3 cards
